@@ -1,10 +1,14 @@
 /*********************************
- FIREBASE CONFIG (PUT YOUR REAL ONE)
+ FIREBASE CONFIG (PASTE YOUR REAL ONE)
 **********************************/
 const firebaseConfig = {
   apiKey: "AIzaSyBKZrcYuGNRShgWqU3K47FSe5ML-tEEAnQ",
   authDomain: "foodresq-10e43.firebaseapp.com",
   projectId: "foodresq-10e43",
+  storageBucket: "foodresq-10e43.firebasestorage.app",
+  messagingSenderId: "484868330164",
+  appId: "1:484868330164:web:7de3875fff45f61cf33de1",
+  measurementId: "G-BC0LFR71RQ"
 };
 
 firebase.initializeApp(firebaseConfig);
@@ -13,42 +17,43 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 
 /*********************************
- GLOBAL ROLE
+ GLOBAL STATE
 **********************************/
 let currentUserRole = "";
 
-
+/*********************************
+ AUTH STATE HANDLER (SAFE & FINAL)
+**********************************/
 auth.onAuthStateChanged(user => {
   const isDashboard = window.location.pathname.includes("dashboard");
 
-  // Protect dashboard
+  // ❌ Not logged in but trying dashboard
   if (!user && isDashboard) {
-    window.location.href = "index.html";
+    window.location.replace("index.html");
     return;
   }
 
-  if (user) {
+  // ✅ Logged in & on dashboard
+  if (user && isDashboard) {
     db.collection("users").doc(user.uid).get()
       .then(doc => {
         if (!doc.exists) return;
 
-        // STEP 5: Get role
         currentUserRole = doc.data().role;
 
-        // STEP 5: Show role-based welcome text
         const welcome = document.getElementById("welcomeText");
         if (welcome) {
           welcome.innerText = `Welcome, ${currentUserRole.toUpperCase()}`;
         }
 
-        // STEP 5: Provider-only section
         const providerSection = document.getElementById("providerSection");
         if (providerSection && currentUserRole !== "provider") {
           providerSection.style.display = "none";
         }
-        loadFoodList();
 
-      });
+        loadFoodList(); // 🔥 IMPORTANT
+      })
+      .catch(err => console.error(err));
   }
 });
 
@@ -68,7 +73,9 @@ function signup() {
       });
     })
     .then(() => {
-      window.location.href = "dashboard.html";
+      setTimeout(() => {
+        window.location.replace("dashboard.html");
+      }, 300);
     })
     .catch(err => alert(err.message));
 }
@@ -77,14 +84,16 @@ function signup() {
  LOGIN
 **********************************/
 function login() {
-  auth.signInWithEmailAndPassword(
-    document.getElementById("email").value,
-    document.getElementById("password").value
-  )
-  .then(() => {
-    window.location.href = "dashboard.html";
-  })
-  .catch(err => alert(err.message));
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  auth.signInWithEmailAndPassword(email, password)
+    .then(() => {
+      setTimeout(() => {
+        window.location.replace("dashboard.html");
+      }, 300);
+    })
+    .catch(err => alert(err.message));
 }
 
 /*********************************
@@ -92,7 +101,7 @@ function login() {
 **********************************/
 function logout() {
   auth.signOut().then(() => {
-    window.location.href = "index.html";
+    window.location.replace("index.html");
   });
 }
 
@@ -112,107 +121,42 @@ function addFood() {
   const foodType = document.getElementById("foodType").value;
   const quantity = document.getElementById("quantity").value;
   const time = Number(document.getElementById("time").value);
+  const contact = document.getElementById("contact").value;
 
-  if (!foodType || !quantity || !time) {
+  if (!foodType || !quantity || !time || !contact) {
     alert("Please fill all fields");
     return;
   }
 
   const status = predictExpiry(time);
   if (status === "Expired") {
-    alert("❌ Food expired");
+    alert("Food expired ❌");
     return;
   }
 
-  // 📍 Get current location
-  navigator.geolocation.getCurrentPosition(position => {
-    const lat = position.coords.latitude;
-    const lng = position.coords.longitude;
-
-    const contact = document.getElementById("contact").value;
-
-db.collection("foods").add({
-  food: foodType,
-  quantity: quantity,
-  status: status,
-  contact: contact,
-  accepted: false,
-  location: {
-    lat: lat,
-    lng: lng
-  },
-  createdAt: firebase.firestore.FieldValue.serverTimestamp()
-});
-if (!contact) {
-  alert("Please provide contact details");
-  return;
-}
-
-
-    alert("Food posted with location 📍");
+  navigator.geolocation.getCurrentPosition(pos => {
+    db.collection("foods").add({
+      food: foodType,
+      quantity,
+      status,
+      contact,
+      accepted: false,
+      location: {
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude
+      },
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => {
+      alert("Food posted successfully 🍱");
+    });
   }, () => {
-    alert("Location permission required to post food");
+    alert("Location permission is required");
   });
 }
 
 /*********************************
- FOOD LIST + ACCEPT (NGO)
+ LOAD FOOD LIST (NGO VIEW)
 **********************************/
-db.collection("foods").onSnapshot(snapshot => {
-  const foodList = document.getElementById("foodList");
-  if (!foodList) return;
-
-  foodList.innerHTML += `
-  <li style="margin-bottom:15px; padding:10px; border:1px solid #ccc; border-radius:5px;">
-    <strong>🍱 Food:</strong> ${food.food} <br/>
-    <strong>Quantity:</strong> ${food.quantity} <br/>
-    <strong>Status:</strong> ${food.status} <br/>
-    <strong>Posted:</strong> ${food.createdAt ? new Date(food.createdAt.seconds*1000).toLocaleString() : 'Just now'} <br/>
-    ${
-      currentUserRole === "ngo" && !food.accepted
-        ? `<button onclick="acceptFood('${doc.id}')">Accept Food</button>`
-        : food.accepted ? "✅ Accepted" : ""
-    }
-  </li>
-`;
-});
-
-/*********************************
- ACCEPT FOOD
-**********************************/
-function acceptFood(id) {
-  db.collection("foods").doc(id).update({
-    accepted: true
-  }).then(() => {
-    alert("Food accepted! It will be removed from the list.");
-  });
-}
-
-
-foodList.innerHTML += `
-  <li style="margin-bottom:15px; padding:10px; border:1px solid #ccc;">
-    <strong>🍱 Food:</strong> ${food.food}<br>
-    <strong>Quantity:</strong> ${food.quantity}<br>
-    <strong>Status:</strong> ${food.status}<br>
-
-    ${
-      food.location
-        ? `<a 
-            href="https://www.openstreetmap.org/?mlat=${food.location.lat}&mlon=${food.location.lng}#map=18/${food.location.lat}/${food.location.lng}"
-            target="_blank">
-            🗺️ View on Map
-          </a><br>`
-        : ""
-    }
-
-    ${
-      currentUserRole === "ngo" && !food.accepted
-        ? `<button onclick="acceptFood('${doc.id}')">Accept Food</button>`
-        : food.accepted ? "✅ Accepted" : ""
-    }
-  </li>
-`;
-
 function loadFoodList() {
   const foodList = document.getElementById("foodList");
   if (!foodList) return;
@@ -235,15 +179,12 @@ function loadFoodList() {
             <strong>🍱 Food:</strong> ${food.food}<br>
             <strong>Quantity:</strong> ${food.quantity}<br>
             <strong>Status:</strong> ${food.status}<br>
-            <strong>Contact:</strong> ${food.contact || "Not provided"}<br>
+            <strong>Contact:</strong> ${food.contact}<br>
 
             ${
               food.location
-                ? `<a
-                     href="https://www.openstreetmap.org/?mlat=${food.location.lat}&mlon=${food.location.lng}#map=18/${food.location.lat}/${food.location.lng}"
-                     target="_blank">
-                     🗺️ View Pickup Location
-                   </a><br>`
+                ? `<a href="https://www.openstreetmap.org/?mlat=${food.location.lat}&mlon=${food.location.lng}#map=18/${food.location.lat}/${food.location.lng}"
+                     target="_blank">🗺️ View Pickup Location</a><br>`
                 : ""
             }
 
@@ -258,15 +199,13 @@ function loadFoodList() {
     });
 }
 
-
-<div id="providerSection">
-  <h2>Add Surplus Food</h2>
-
-  <input id="foodType" placeholder="Food Type" />
-  <input id="quantity" placeholder="Quantity" />
-  <input id="time" placeholder="Prepared Time (hours ago)" />
-  <input id="contact" placeholder="Contact Number / Email" />
-
-  <button onclick="addFood()">Post Food</button>
-</div>
-
+/*********************************
+ ACCEPT FOOD (NGO)
+**********************************/
+function acceptFood(id) {
+  db.collection("foods").doc(id).update({
+    accepted: true
+  }).then(() => {
+    alert("Food accepted ✅");
+  });
+}
