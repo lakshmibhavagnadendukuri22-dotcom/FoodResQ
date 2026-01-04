@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FoodResQ Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <h1>🍱 FoodResQ Dashboard</h1>
+
+  <p id="welcomeText"></p>
+
+  <!-- PROVIDER SECTION -->
+  <div id="providerSection">
+  <h2>Add Surplus Food</h2>
+
+  <input id="foodType" placeholder="Food Type" />
+  <input id="quantity" placeholder="Quantity" />
+  <input id="time" placeholder="Prepared Time (hours ago)" />
+  <input id="contact" placeholder="Contact Number / Email" />
+
+  <button onclick="addFood()">Post Food</button>
+</div>
+
+
+  <hr />
+
+  <!-- NGO + PROVIDER SECTION -->
+  <h2>Available Food</h2>
+  <ul id="foodList"></ul>
+
+  <br />
+  <button onclick="logout()">Logout</button>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script src="script.js"></script>
+</body>
+</html>
